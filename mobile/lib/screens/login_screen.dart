@@ -41,31 +41,6 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  Future<void> _editServerUrl() async {
-    final ctrl = TextEditingController(text: ApiService.instance.baseUrl);
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Adresse du serveur PHP'),
-        content: TextField(
-          controller: ctrl,
-          decoration: const InputDecoration(
-            labelText: 'URL API',
-            hintText: 'http://10.0.2.2/ahlou%20suna/backend/api.php',
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
-          ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Enregistrer')),
-        ],
-      ),
-    );
-    if (saved == true && ctrl.text.trim().isNotEmpty) {
-      await ApiService.instance.setBaseUrl(ctrl.text.trim());
-      if (mounted) showAppSnack(context, 'URL du serveur mise à jour.');
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -85,23 +60,16 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        ClipOval(
-                          child: Image.asset(
-                            'assets/images/logo.jpg',
-                            width: 72,
-                            height: 72,
-                            fit: BoxFit.cover,
-                          ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: ClipOval(
+                        child: Image.asset(
+                          'assets/images/logo.jpg',
+                          width: 72,
+                          height: 72,
+                          fit: BoxFit.cover,
                         ),
-                        IconButton(
-                          onPressed: _editServerUrl,
-                          icon: const Icon(Icons.dns_outlined, color: AppColors.muted),
-                          tooltip: 'Configurer le serveur PHP',
-                        ),
-                      ],
+                      ),
                     ),
                     const SizedBox(height: 16),
                     const Text(
@@ -150,18 +118,6 @@ class _LoginScreenState extends State<LoginScreen> {
                               child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white),
                             )
                           : const Text('Se connecter'),
-                    ),
-                    const SizedBox(height: 16),
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: AppColors.surfaceSoft,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Text(
-                        'Compte initial : tresorier / AhlouSuna2026!\nModifiable ensuite dans Profil & Paramètres.',
-                        style: TextStyle(fontSize: 12.5, color: AppColors.inkSecondary),
-                      ),
                     ),
                   ],
                 ),
