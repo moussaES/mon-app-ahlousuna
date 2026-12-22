@@ -1,0 +1,18 @@
+{
+  "name": "Ahlou Suna — Gestion des cotisations",
+  "short_name": "Ahlou Suna",
+  "description": "Gestion des collectes, cotisations, événements, soutiens et rapports PDF pour l'association Ahlou Suna.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#F7F6F0",
+  "theme_color": "#1B5F43",
+  "lang": "fr",
+  "icons": [
+    {
+      "src": "assets/logo.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    }
+  ]
+}

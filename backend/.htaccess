@@ -1,0 +1,13 @@
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^(.*)$ api.php?route=$1 [QSA,L]
+</IfModule>
+
+# Protéger les fichiers sensibles
+<FilesMatch "\.(sql|sqlite|db|json|lock|md)$">
+    Require all denied
+</FilesMatch>
