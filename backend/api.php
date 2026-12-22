@@ -204,7 +204,10 @@ try {
     }
 
     // Journal, Sauvegarde, Paramètres
-    if ($method === 'GET' && $route === 'journal') JournalController::index($pdo);
+    if ($method === 'GET' && $route === 'journal') {
+        Auth::requireAdmin($user);
+        JournalController::index($pdo);
+    }
     if ($method === 'GET' && $route === 'backup/download') {
         Auth::requireAdmin($user);
         BackupController::download($pdo, $user);

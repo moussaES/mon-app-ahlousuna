@@ -39,11 +39,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
-      final results = await Future.wait([
-        ApiService.instance.get('auth/me'),
-        ApiService.instance.get('journal', {'limit': '30'}),
-      ]);
-      final me = results[0]['data'] as Map<String, dynamic>;
+      final meRes = await ApiService.instance.get('auth/me');
+      final me = meRes['data'] as Map<String, dynamic>;
       final user = (me['user'] as Map?)?.cast<String, dynamic>() ?? {};
       _currentUserId = (user['id'] as num?)?.toInt() ?? 0;
       _currentUserName = (user['nom_complet'] ?? '').toString();
@@ -55,13 +52,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _tresorierCtrl.text = (settings['nom_tresorier'] ?? '').toString();
       _presidentCtrl.text = (settings['nom_president'] ?? '').toString();
       _dbDriver = (me['db_driver'] ?? '').toString();
-      _logs = ((results[1]['data']['journal'] as List?) ?? [])
-          .map((e) => Map<String, dynamic>.from(e as Map))
-          .toList();
 
       if (_isAdmin) {
-        final usersRes = await ApiService.instance.get('users');
-        _users = ((usersRes['data'] as List?) ?? [])
+        final adminResults = await Future.wait([
+          ApiService.instance.get('journal', {'limit': '30'}),
+          ApiService.instance.get('users'),
+        ]);
+        _logs = ((adminResults[0]['data']['journal'] as List?) ?? [])
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList();
+        _users = ((adminResults[1]['data'] as List?) ?? [])
             .map((e) => Map<String, dynamic>.from(e as Map))
             .toList();
       }
@@ -295,34 +295,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ),
                 ],
-                const SizedBox(height: 14),
-                _SectionCard(
-                  title: 'Serveur backend PHP',
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      TextField(controller: _serverCtrl, decoration: const InputDecoration(labelText: 'URL API')),
-                      const SizedBox(height: 10),
-                      OutlinedButton(
-                        onPressed: () async {
-                          final messenger = ScaffoldMessenger.of(context);
-                          await ApiService.instance.setBaseUrl(_serverCtrl.text.trim());
-                          if (mounted) {
-                            messenger.showSnackBar(
-                              SnackBar(
-                                content: const Text('URL enregistrée.', style: TextStyle(fontWeight: FontWeight.w600)),
-                                backgroundColor: AppColors.primary,
-                                behavior: SnackBarBehavior.floating,
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                              ),
-                            );
-                          }
-                        },
-                        child: const Text('Mettre à jour l’URL'),
-                      ),
-                    ],
+                if (_isAdmin) ...[
+                  const SizedBox(height: 14),
+                  _SectionCard(
+                    title: 'Serveur backend PHP',
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        TextField(controller: _serverCtrl, decoration: const InputDecoration(labelText: 'URL API')),
+                        const SizedBox(height: 10),
+                        OutlinedButton(
+                          onPressed: () async {
+                            final messenger = ScaffoldMessenger.of(context);
+                            await ApiService.instance.setBaseUrl(_serverCtrl.text.trim());
+                            if (mounted) {
+                              messenger.showSnackBar(
+                                SnackBar(
+                                  content: const Text('URL enregistrée.', style: TextStyle(fontWeight: FontWeight.w600)),
+                                  backgroundColor: AppColors.primary,
+                                  behavior: SnackBarBehavior.floating,
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                ),
+                              );
+                            }
+                          },
+                          child: const Text('Mettre à jour l’URL'),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
+                ],
                 if (_isAdmin) ...[
                   const SizedBox(height: 14),
                   _SectionCard(
@@ -368,29 +370,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ),
                 ],
-                const SizedBox(height: 14),
-                _SectionCard(
-                  title: 'Journal d’audit (${_logs.length})',
-                  child: Column(
-                    children: _logs.map((l) {
-                      final dt = (l['created_at'] ?? '').toString();
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 7),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text((l['resume'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
-                            Text(
-                              '${l['action']} · ${l['entite']} · ${formatDateFr(dt)}',
-                              style: const TextStyle(fontSize: 12, color: AppColors.muted),
-                            ),
-                            const Divider(height: 12, color: Color(0xFFF0EDE4)),
-                          ],
-                        ),
-                      );
-                    }).toList(),
+                if (_isAdmin) ...[
+                  const SizedBox(height: 14),
+                  _SectionCard(
+                    title: 'Journal d’audit (${_logs.length})',
+                    child: Column(
+                      children: _logs.map((l) {
+                        final dt = (l['created_at'] ?? '').toString();
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 7),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text((l['resume'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+                              Text(
+                                '${l['action']} · ${l['entite']} · ${formatDateFr(dt)}',
+                                style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                              ),
+                              const Divider(height: 12, color: Color(0xFFF0EDE4)),
+                            ],
+                          ),
+                        );
+                      }).toList(),
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
     );
