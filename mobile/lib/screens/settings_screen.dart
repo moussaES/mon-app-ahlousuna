@@ -15,8 +15,13 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _loading = true;
+  bool _isAdmin = false;
+  int _currentUserId = 0;
+  String _currentUserName = '';
+  String _currentUserRole = '';
   String _dbDriver = '';
   List<Map<String, dynamic>> _logs = [];
+  List<Map<String, dynamic>> _users = [];
 
   final _orgCtrl = TextEditingController();
   final _tresorierCtrl = TextEditingController();
@@ -39,6 +44,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ApiService.instance.get('journal', {'limit': '30'}),
       ]);
       final me = results[0]['data'] as Map<String, dynamic>;
+      final user = (me['user'] as Map?)?.cast<String, dynamic>() ?? {};
+      _currentUserId = (user['id'] as num?)?.toInt() ?? 0;
+      _currentUserName = (user['nom_complet'] ?? '').toString();
+      _currentUserRole = (user['role'] ?? '').toString().toLowerCase();
+      _isAdmin = _currentUserRole == 'admin' || _currentUserRole == 'tresorier';
+
       final settings = me['settings'] as Map<String, dynamic>;
       _orgCtrl.text = (settings['association_nom'] ?? 'Ahlou Suna').toString();
       _tresorierCtrl.text = (settings['nom_tresorier'] ?? '').toString();
@@ -47,10 +58,109 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _logs = ((results[1]['data']['journal'] as List?) ?? [])
           .map((e) => Map<String, dynamic>.from(e as Map))
           .toList();
+
+      if (_isAdmin) {
+        final usersRes = await ApiService.instance.get('users');
+        _users = ((usersRes['data'] as List?) ?? [])
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList();
+      }
     } catch (e) {
       if (mounted) showAppSnack(context, e.toString(), isError: true);
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _showAddUserDialog() async {
+    final identCtrl = TextEditingController();
+    final nomCtrl = TextEditingController();
+    final pwdCtrl = TextEditingController();
+    bool makeAdmin = false;
+
+    final created = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) => AlertDialog(
+          title: const Text('Ajouter un compte'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextField(controller: identCtrl, decoration: const InputDecoration(labelText: 'Identifiant')),
+                const SizedBox(height: 10),
+                TextField(controller: nomCtrl, decoration: const InputDecoration(labelText: 'Nom complet')),
+                const SizedBox(height: 10),
+                TextField(controller: pwdCtrl, obscureText: true, decoration: const InputDecoration(labelText: 'Mot de passe (min. 6 car.)')),
+                const SizedBox(height: 10),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Administrateur'),
+                  subtitle: Text(
+                    makeAdmin
+                        ? 'Accès complet (modifier, supprimer, gérer les comptes)'
+                        : 'Adjoint : peut ajouter membres & cotisations, rien modifier/supprimer',
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                  value: makeAdmin,
+                  onChanged: (v) => setDlgState(() => makeAdmin = v),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+            ElevatedButton(
+              onPressed: () async {
+                try {
+                  await ApiService.instance.post('users', {
+                    'identifiant': identCtrl.text.trim(),
+                    'nom_complet': nomCtrl.text.trim(),
+                    'mot_de_passe': pwdCtrl.text,
+                    'is_admin': makeAdmin,
+                  });
+                  if (ctx.mounted) Navigator.pop(ctx, true);
+                } catch (e) {
+                  if (ctx.mounted) showAppSnack(ctx, e.toString(), isError: true);
+                }
+              },
+              child: const Text('Créer'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (created == true) {
+      if (mounted) showAppSnack(context, 'Compte créé avec succès.');
+      _load();
+    }
+  }
+
+  Future<void> _deleteUser(Map<String, dynamic> u) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Supprimer ce compte ?'),
+        content: Text('Voulez-vous vraiment supprimer le compte « ${u['identifiant']} » ?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Supprimer'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+    try {
+      await ApiService.instance.delete('users/${u['id']}');
+      if (mounted) showAppSnack(context, 'Compte supprimé.');
+      _load();
+    } catch (e) {
+      if (mounted) showAppSnack(context, e.toString(), isError: true);
     }
   }
 
@@ -96,11 +206,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
               children: [
                 _SectionCard(
-                  title: 'Compte trésorier',
+                  title: _isAdmin ? 'Compte administrateur' : 'Compte adjoint',
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text('Moteur de base actif : ${_dbDriver.toUpperCase()}', style: const TextStyle(color: AppColors.muted)),
+                      if (_currentUserName.isNotEmpty)
+                        Text(
+                          '$_currentUserName (${_isAdmin ? 'Administrateur' : 'Adjoint'})',
+                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
+                        ),
+                      const SizedBox(height: 4),
+                      Text(
+                        _isAdmin
+                            ? 'Moteur de base actif : ${_dbDriver.toUpperCase()}'
+                            : 'Vous pouvez ajouter des membres et des cotisations, et modifier votre mot de passe.',
+                        style: const TextStyle(color: AppColors.muted, fontSize: 13),
+                      ),
                       const SizedBox(height: 12),
                       OutlinedButton(
                         style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger, side: const BorderSide(color: Color(0xFFE8B5B0))),
@@ -120,6 +241,60 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ],
                   ),
                 ),
+                if (_isAdmin) ...[
+                  const SizedBox(height: 14),
+                  _SectionCard(
+                    title: 'Comptes utilisateurs (${_users.length})',
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        ..._users.map((u) {
+                          final role = (u['role'] ?? '').toString().toLowerCase();
+                          final userIsAdmin = role == 'admin' || role == 'tresorier';
+                          final isSelf = (u['id'] as num?)?.toInt() == _currentUserId;
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        (u['nom_complet'] ?? u['identifiant'] ?? '').toString(),
+                                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                                      ),
+                                      Text(
+                                        '${u['identifiant']} · ${userIsAdmin ? 'Administrateur' : 'Adjoint'}',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: userIsAdmin ? AppColors.primary : AppColors.muted,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                if (!isSelf)
+                                  IconButton(
+                                    onPressed: () => _deleteUser(u),
+                                    icon: const Icon(Icons.delete_outline, color: AppColors.danger),
+                                    tooltip: 'Supprimer',
+                                  ),
+                              ],
+                            ),
+                          );
+                        }),
+                        const SizedBox(height: 10),
+                        ElevatedButton.icon(
+                          onPressed: _showAddUserDialog,
+                          icon: const Icon(Icons.person_add_alt_1),
+                          label: const Text('Ajouter un compte'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 14),
                 _SectionCard(
                   title: 'Serveur backend PHP',
@@ -148,22 +323,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 14),
-                _SectionCard(
-                  title: 'En-tête & signatures PDF',
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      TextField(controller: _orgCtrl, decoration: const InputDecoration(labelText: 'Nom de l’association')),
-                      const SizedBox(height: 10),
-                      TextField(controller: _tresorierCtrl, decoration: const InputDecoration(labelText: 'Nom du Trésorier')),
-                      const SizedBox(height: 10),
-                      TextField(controller: _presidentCtrl, decoration: const InputDecoration(labelText: 'Nom de l’Amiir')),
-                      const SizedBox(height: 12),
-                      ElevatedButton(onPressed: _saveSettings, child: const Text('Enregistrer')),
-                    ],
+                if (_isAdmin) ...[
+                  const SizedBox(height: 14),
+                  _SectionCard(
+                    title: 'En-tête & signatures PDF',
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        TextField(controller: _orgCtrl, decoration: const InputDecoration(labelText: 'Nom de l’association')),
+                        const SizedBox(height: 10),
+                        TextField(controller: _tresorierCtrl, decoration: const InputDecoration(labelText: 'Nom du Trésorier')),
+                        const SizedBox(height: 10),
+                        TextField(controller: _presidentCtrl, decoration: const InputDecoration(labelText: 'Nom de l’Amiir')),
+                        const SizedBox(height: 12),
+                        ElevatedButton(onPressed: _saveSettings, child: const Text('Enregistrer')),
+                      ],
+                    ),
                   ),
-                ),
+                ],
                 const SizedBox(height: 14),
                 _SectionCard(
                   title: 'Changer le mot de passe',
@@ -178,17 +355,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 14),
-                _SectionCard(
-                  title: 'Sauvegarde de la base',
-                  child: Row(
-                    children: [
-                      Expanded(child: ElevatedButton(onPressed: () => _downloadBackup('sql'), child: const Text('Export SQL'))),
-                      const SizedBox(width: 10),
-                      Expanded(child: OutlinedButton(onPressed: () => _downloadBackup('json'), child: const Text('Export JSON'))),
-                    ],
+                if (_isAdmin) ...[
+                  const SizedBox(height: 14),
+                  _SectionCard(
+                    title: 'Sauvegarde de la base',
+                    child: Row(
+                      children: [
+                        Expanded(child: ElevatedButton(onPressed: () => _downloadBackup('sql'), child: const Text('Export SQL'))),
+                        const SizedBox(width: 10),
+                        Expanded(child: OutlinedButton(onPressed: () => _downloadBackup('json'), child: const Text('Export JSON'))),
+                      ],
+                    ),
                   ),
-                ),
+                ],
                 const SizedBox(height: 14),
                 _SectionCard(
                   title: 'Journal d’audit (${_logs.length})',

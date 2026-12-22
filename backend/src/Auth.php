@@ -83,6 +83,19 @@ final class Auth
         return $user;
     }
 
+    public static function isAdmin(array $user): bool
+    {
+        $role = strtolower((string) ($user['role'] ?? ''));
+        return $role === 'admin' || $role === 'tresorier';
+    }
+
+    public static function requireAdmin(array $user): void
+    {
+        if (!self::isAdmin($user)) {
+            Helpers::error('Accès refusé : action réservée à l’administrateur.', 403);
+        }
+    }
+
     public static function revokeCurrentToken(PDO $pdo): void
     {
         $token = self::extractToken();

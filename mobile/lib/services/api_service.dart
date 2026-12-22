@@ -95,6 +95,13 @@ class ApiService {
     return _decode(res);
   }
 
+  Future<Map<String, dynamic>> delete(String route) async {
+    final res = await http
+        .delete(_buildUri(route), headers: _headers())
+        .timeout(const Duration(seconds: 15));
+    return _decode(res);
+  }
+
   Map<String, dynamic> _decode(http.Response res) {
     Map<String, dynamic> data;
     try {
