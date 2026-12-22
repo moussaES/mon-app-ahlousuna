@@ -79,6 +79,58 @@ class _EvenementDetailScreenState extends State<EvenementDetailScreen> {
     }
   }
 
+  Future<void> _editEvenement() async {
+    if (_evt == null) return;
+    final nomCtrl = TextEditingController(text: (_evt!['nom'] ?? '').toString());
+    final dateCtrl = TextEditingController(text: (_evt!['date_evenement'] ?? '').toString());
+    final lieuCtrl = TextEditingController(text: (_evt!['lieu'] ?? '').toString());
+    final noteCtrl = TextEditingController(text: (_evt!['note'] ?? '').toString());
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Modifier l’événement'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(controller: nomCtrl, decoration: const InputDecoration(labelText: 'Nom')),
+              const SizedBox(height: 10),
+              TextField(controller: dateCtrl, decoration: const InputDecoration(labelText: 'Date (AAAA-MM-JJ)')),
+              const SizedBox(height: 10),
+              TextField(controller: lieuCtrl, decoration: const InputDecoration(labelText: 'Lieu')),
+              const SizedBox(height: 10),
+              TextField(controller: noteCtrl, maxLines: 2, decoration: const InputDecoration(labelText: 'Note')),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+          ElevatedButton(
+            onPressed: () async {
+              try {
+                await ApiService.instance.put('evenements/${widget.evenementId}', {
+                  'nom': nomCtrl.text.trim(),
+                  'date_evenement': dateCtrl.text.trim(),
+                  'lieu': lieuCtrl.text.trim(),
+                  'note': noteCtrl.text.trim(),
+                });
+                if (ctx.mounted) Navigator.pop(ctx, true);
+              } catch (e) {
+                if (ctx.mounted) showAppSnack(ctx, e.toString(), isError: true);
+              }
+            },
+            child: const Text('Enregistrer'),
+          ),
+        ],
+      ),
+    );
+    if (saved == true) {
+      if (mounted) showAppSnack(context, 'Événement modifié.');
+      _load();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isClosed = _evt?['statut'] == 'cloture';
@@ -88,6 +140,12 @@ class _EvenementDetailScreenState extends State<EvenementDetailScreen> {
       appBar: AppBar(
         title: Text((_evt?['nom'] ?? 'Événement').toString()),
         actions: [
+          if (_evt != null)
+            IconButton(
+              onPressed: _editEvenement,
+              icon: const Icon(Icons.edit_outlined),
+              tooltip: 'Modifier l’événement',
+            ),
           if (_evt != null)
             Padding(
               padding: const EdgeInsets.only(right: 14),

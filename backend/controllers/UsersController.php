@@ -14,7 +14,7 @@ final class UsersController
         $stmt = $pdo->query(
             'SELECT id, identifiant, nom_complet, role, created_at
              FROM utilisateurs
-             ORDER BY id ASC'
+             ORDER BY id DESC'
         );
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
         foreach ($rows as &$r) {
