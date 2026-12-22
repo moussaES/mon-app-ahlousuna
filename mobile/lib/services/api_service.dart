@@ -22,10 +22,7 @@ class ApiService {
   String _baseUrl = _defaultBaseUrl();
 
   static String _defaultBaseUrl() {
-    if (kIsWeb) {
-      return 'http://localhost/ahlou%20suna/backend/api.php';
-    }
-    return 'http://10.0.2.2/ahlou%20suna/backend/api.php';
+    return 'https://ahlou-suna-api.onrender.com/api.php';
   }
 
   String get token => _token;
