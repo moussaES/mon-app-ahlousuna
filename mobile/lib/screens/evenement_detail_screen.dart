@@ -131,6 +131,34 @@ class _EvenementDetailScreenState extends State<EvenementDetailScreen> {
     }
   }
 
+  Future<void> _deleteEvenement() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Supprimer cet événement ?'),
+        content: const Text('Cette action supprimera aussi tous les soutiens liés. Elle est irréversible.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Supprimer'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+    try {
+      await ApiService.instance.delete('evenements/${widget.evenementId}');
+      if (mounted) {
+        showAppSnack(context, 'Événement supprimé.');
+        Navigator.pop(context, true);
+      }
+    } catch (e) {
+      if (mounted) showAppSnack(context, e.toString(), isError: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isClosed = _evt?['statut'] == 'cloture';
@@ -141,15 +169,36 @@ class _EvenementDetailScreenState extends State<EvenementDetailScreen> {
         title: Text((_evt?['nom'] ?? 'Événement').toString()),
         actions: [
           if (_evt != null)
-            IconButton(
-              onPressed: _editEvenement,
-              icon: const Icon(Icons.edit_outlined),
-              tooltip: 'Modifier l’événement',
-            ),
+            StatusBadge(label: isClosed ? 'Clôturé' : 'Ouvert', isOpen: !isClosed),
           if (_evt != null)
-            Padding(
-              padding: const EdgeInsets.only(right: 14),
-              child: StatusBadge(label: isClosed ? 'Clôturé' : 'Ouvert', isOpen: !isClosed),
+            PopupMenuButton<String>(
+              icon: const Icon(Icons.more_vert),
+              onSelected: (v) {
+                if (v == 'edit') _editEvenement();
+                if (v == 'delete') _deleteEvenement();
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: 'edit',
+                  child: Row(
+                    children: [
+                      Icon(Icons.edit_outlined, size: 18),
+                      SizedBox(width: 8),
+                      Text('Modifier'),
+                    ],
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'delete',
+                  child: Row(
+                    children: [
+                      Icon(Icons.delete_outline, size: 18, color: AppColors.danger),
+                      SizedBox(width: 8),
+                      Text('Supprimer', style: TextStyle(color: AppColors.danger)),
+                    ],
+                  ),
+                ),
+              ],
             ),
         ],
       ),

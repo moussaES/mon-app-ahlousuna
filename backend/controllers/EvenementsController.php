@@ -273,4 +273,27 @@ final class EvenementsController
         AuditLogger::log($pdo, (int) $user['id'], 'reouverture', 'evenement', $id, "Réouverture de l’événement {$evt['nom']}", ['statut' => 'cloture'], ['statut' => 'ouvert']);
         Helpers::ok(['id' => $id, 'statut' => 'ouvert'], 'Événement rouvert.');
     }
+
+    public static function destroy(PDO $pdo, array $user, int $id): never
+    {
+        $stmt = $pdo->prepare('SELECT * FROM evenements WHERE id = :id LIMIT 1');
+        $stmt->execute([':id' => $id]);
+        $evt = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$evt) {
+            Helpers::error('Événement introuvable.', 404);
+        }
+
+        $pdo->beginTransaction();
+        try {
+            $pdo->prepare('DELETE FROM soutiens WHERE evenement_id = :id')->execute([':id' => $id]);
+            $pdo->prepare('DELETE FROM evenements WHERE id = :id')->execute([':id' => $id]);
+            $pdo->commit();
+        } catch (\Throwable $e) {
+            $pdo->rollBack();
+            throw $e;
+        }
+
+        AuditLogger::log($pdo, (int) $user['id'], 'suppression', 'evenement', $id, "Suppression de l’événement {$evt['nom']}");
+        Helpers::ok(null, 'Événement supprimé.');
+    }
 }

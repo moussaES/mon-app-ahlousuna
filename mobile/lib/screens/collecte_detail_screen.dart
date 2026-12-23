@@ -123,6 +123,101 @@ class _CollecteDetailScreenState extends State<CollecteDetailScreen> {
     }
   }
 
+  Future<void> _editCollecte() async {
+    if (_collecte == null) return;
+    final nomCtrl = TextEditingController(text: (_collecte!['nom'] ?? '').toString());
+    final debutCtrl = TextEditingController(text: (_collecte!['date_debut'] ?? '').toString());
+    final finCtrl = TextEditingController(text: (_collecte!['date_fin'] ?? '').toString());
+    final objCtrl = TextEditingController(text: (_collecte!['objectif_fcfa'] ?? '').toString());
+    final noteCtrl = TextEditingController(text: (_collecte!['note'] ?? '').toString());
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) {
+        bool saving = false;
+        return StatefulBuilder(
+          builder: (ctx, setDlgState) => AlertDialog(
+            title: const Text('Modifier la collecte'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(controller: nomCtrl, decoration: const InputDecoration(labelText: 'Nom')),
+                  const SizedBox(height: 10),
+                  TextField(controller: debutCtrl, decoration: const InputDecoration(labelText: 'Début (AAAA-MM-JJ)')),
+                  const SizedBox(height: 10),
+                  TextField(controller: finCtrl, decoration: const InputDecoration(labelText: 'Fin (AAAA-MM-JJ)')),
+                  const SizedBox(height: 10),
+                  TextField(controller: objCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Objectif FCFA')),
+                  const SizedBox(height: 10),
+                  TextField(controller: noteCtrl, maxLines: 2, decoration: const InputDecoration(labelText: 'Note')),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+              ElevatedButton(
+                onPressed: saving
+                    ? null
+                    : () async {
+                        setDlgState(() => saving = true);
+                        try {
+                          await ApiService.instance.put('collectes/${widget.collecteId}', {
+                            'nom': nomCtrl.text.trim(),
+                            'date_debut': debutCtrl.text.trim(),
+                            'date_fin': finCtrl.text.trim(),
+                            'objectif_fcfa': objCtrl.text.trim(),
+                            'note': noteCtrl.text.trim(),
+                          });
+                          if (ctx.mounted) Navigator.pop(ctx, true);
+                        } catch (e) {
+                          if (ctx.mounted) {
+                            setDlgState(() => saving = false);
+                            showAppSnack(ctx, e.toString(), isError: true);
+                          }
+                        }
+                      },
+                child: const Text('Enregistrer'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    if (saved == true) {
+      if (mounted) showAppSnack(context, 'Collecte modifiée.');
+      _load();
+    }
+  }
+
+  Future<void> _deleteCollecte() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Supprimer cette collecte ?'),
+        content: const Text('Cette action supprimera aussi toutes les cotisations liées. Elle est irréversible.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Supprimer'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+    try {
+      await ApiService.instance.delete('collectes/${widget.collecteId}');
+      if (mounted) {
+        showAppSnack(context, 'Collecte supprimée.');
+        Navigator.pop(context, true);
+      }
+    } catch (e) {
+      if (mounted) showAppSnack(context, e.toString(), isError: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isClosed = _collecte?['statut'] == 'cloturee';
@@ -138,9 +233,36 @@ class _CollecteDetailScreenState extends State<CollecteDetailScreen> {
         title: Text((_collecte?['nom'] ?? 'Collecte').toString()),
         actions: [
           if (_collecte != null)
-            Padding(
-              padding: const EdgeInsets.only(right: 14),
-              child: StatusBadge(label: isClosed ? 'Clôturée' : 'Ouverte', isOpen: !isClosed),
+            StatusBadge(label: isClosed ? 'Clôturée' : 'Ouverte', isOpen: !isClosed),
+          if (_collecte != null)
+            PopupMenuButton<String>(
+              icon: const Icon(Icons.more_vert),
+              onSelected: (v) {
+                if (v == 'edit') _editCollecte();
+                if (v == 'delete') _deleteCollecte();
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: 'edit',
+                  child: Row(
+                    children: [
+                      Icon(Icons.edit_outlined, size: 18),
+                      SizedBox(width: 8),
+                      Text('Modifier'),
+                    ],
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'delete',
+                  child: Row(
+                    children: [
+                      Icon(Icons.delete_outline, size: 18, color: AppColors.danger),
+                      SizedBox(width: 8),
+                      Text('Supprimer', style: TextStyle(color: AppColors.danger)),
+                    ],
+                  ),
+                ),
+              ],
             ),
         ],
       ),

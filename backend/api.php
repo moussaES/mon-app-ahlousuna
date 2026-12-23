@@ -117,6 +117,10 @@ try {
             Auth::requireAdmin($user);
             CollectesController::update($pdo, $user, $id);
         }
+        if ($method === 'DELETE') {
+            Auth::requireAdmin($user);
+            CollectesController::destroy($pdo, $user, $id);
+        }
     }
     if (preg_match('#^collectes/(\d+)/cloturer$#', $route, $m) && $method === 'POST') {
         Auth::requireAdmin($user);
@@ -150,6 +154,10 @@ try {
         if ($method === 'PUT' || $method === 'PATCH') {
             Auth::requireAdmin($user);
             EvenementsController::update($pdo, $user, $id);
+        }
+        if ($method === 'DELETE') {
+            Auth::requireAdmin($user);
+            EvenementsController::destroy($pdo, $user, $id);
         }
     }
     if (preg_match('#^evenements/(\d+)/cloturer$#', $route, $m) && $method === 'POST') {

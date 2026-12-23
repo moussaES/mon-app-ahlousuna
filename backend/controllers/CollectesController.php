@@ -294,4 +294,27 @@ final class CollectesController
         AuditLogger::log($pdo, (int) $user['id'], 'reouverture', 'collecte', $id, "Réouverture de la collecte {$col['nom']}", ['statut' => 'cloturee'], ['statut' => 'ouverte']);
         Helpers::ok(['id' => $id, 'statut' => 'ouverte'], 'Collecte rouverte.');
     }
+
+    public static function destroy(PDO $pdo, array $user, int $id): never
+    {
+        $stmt = $pdo->prepare('SELECT * FROM collectes WHERE id = :id LIMIT 1');
+        $stmt->execute([':id' => $id]);
+        $col = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$col) {
+            Helpers::error('Collecte introuvable.', 404);
+        }
+
+        $pdo->beginTransaction();
+        try {
+            $pdo->prepare('DELETE FROM cotisations WHERE collecte_id = :id')->execute([':id' => $id]);
+            $pdo->prepare('DELETE FROM collectes WHERE id = :id')->execute([':id' => $id]);
+            $pdo->commit();
+        } catch (\Throwable $e) {
+            $pdo->rollBack();
+            throw $e;
+        }
+
+        AuditLogger::log($pdo, (int) $user['id'], 'suppression', 'collecte', $id, "Suppression de la collecte {$col['nom']}");
+        Helpers::ok(null, 'Collecte supprimée.');
+    }
 }
