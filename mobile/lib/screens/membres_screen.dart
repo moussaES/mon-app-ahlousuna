@@ -69,77 +69,102 @@ class _MembresScreenState extends State<MembresScreen> {
       isScrollControlled: true,
       backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) => Padding(
-          padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(isEdit ? 'Modifier le membre' : 'Nouveau membre', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 16),
-              TextField(controller: nomCtrl, decoration: const InputDecoration(labelText: 'Nom complet')),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                initialValue: typeMembre,
-                decoration: const InputDecoration(labelText: 'Type de membre'),
-                items: const [
-                  DropdownMenuItem(value: 'simple', child: Text('Membre simple')),
-                  DropdownMenuItem(value: 'bureau', child: Text('Membre du bureau')),
-                ],
-                onChanged: (v) => setSheetState(() => typeMembre = v ?? 'simple'),
-              ),
-              if (typeMembre == 'bureau') ...[
+      builder: (ctx) {
+        bool saving = false;
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) => Padding(
+            padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(isEdit ? 'Modifier le membre' : 'Nouveau membre', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 16),
+                TextField(controller: nomCtrl, decoration: const InputDecoration(labelText: 'Nom complet')),
                 const SizedBox(height: 12),
-                TextField(
-                  controller: roleCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Rôle dans le bureau',
-                    hintText: 'Ex : Amiir, Da’hwa et Pédagogie, Commission sociale…',
+                DropdownButtonFormField<String>(
+                  initialValue: typeMembre,
+                  decoration: const InputDecoration(labelText: 'Type de membre'),
+                  items: const [
+                    DropdownMenuItem(value: 'simple', child: Text('Membre simple')),
+                    DropdownMenuItem(value: 'bureau', child: Text('Membre du bureau')),
+                  ],
+                  onChanged: (v) => setSheetState(() => typeMembre = v ?? 'simple'),
+                ),
+                if (typeMembre == 'bureau') ...[
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: roleCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Rôle dans le bureau',
+                      hintText: 'Ex : Amiir, Da’hwa et Pédagogie, Commission sociale…',
+                    ),
                   ),
+                ],
+                const SizedBox(height: 12),
+                TextField(controller: telCtrl, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Téléphone')),
+                const SizedBox(height: 12),
+                TextField(controller: quartierCtrl, decoration: const InputDecoration(labelText: 'Quartier / Section')),
+                const SizedBox(height: 18),
+                ElevatedButton(
+                  onPressed: saving
+                      ? null
+                      : () async {
+                          setSheetState(() => saving = true);
+                          try {
+                            final body = {
+                              'nom_complet': nomCtrl.text.trim(),
+                              'type_membre': typeMembre,
+                              'role_bureau': typeMembre == 'bureau' ? roleCtrl.text.trim() : null,
+                              'telephone': telCtrl.text.trim(),
+                              'quartier': quartierCtrl.text.trim(),
+                            };
+                            if (isEdit) {
+                              await ApiService.instance.put('membres/${m.id}', body);
+                            } else {
+                              await ApiService.instance.post('membres', body);
+                            }
+                            if (ctx.mounted) Navigator.pop(ctx, true);
+                          } catch (e) {
+                            if (ctx.mounted) {
+                              setSheetState(() => saving = false);
+                              showAppSnack(ctx, e.toString(), isError: true);
+                            }
+                          }
+                        },
+                  child: saving
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        )
+                      : Text(isEdit ? 'Enregistrer' : 'Ajouter le membre'),
                 ),
+                if (isEdit) ...[
+                  const SizedBox(height: 8),
+                  OutlinedButton(
+                    onPressed: saving
+                        ? null
+                        : () async {
+                            setSheetState(() => saving = true);
+                            try {
+                              await ApiService.instance.post('membres/${m.id}/toggle-archive');
+                              if (ctx.mounted) Navigator.pop(ctx, true);
+                            } catch (e) {
+                              if (ctx.mounted) {
+                                setSheetState(() => saving = false);
+                                showAppSnack(ctx, e.toString(), isError: true);
+                              }
+                            }
+                          },
+                    child: Text(m.statut == 'actif' ? 'Archiver ce membre' : 'Réactiver ce membre'),
+                  ),
+                ],
               ],
-              const SizedBox(height: 12),
-              TextField(controller: telCtrl, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Téléphone')),
-              const SizedBox(height: 12),
-              TextField(controller: quartierCtrl, decoration: const InputDecoration(labelText: 'Quartier / Section')),
-              const SizedBox(height: 18),
-              ElevatedButton(
-                onPressed: () async {
-                  try {
-                    final body = {
-                      'nom_complet': nomCtrl.text.trim(),
-                      'type_membre': typeMembre,
-                      'role_bureau': typeMembre == 'bureau' ? roleCtrl.text.trim() : null,
-                      'telephone': telCtrl.text.trim(),
-                      'quartier': quartierCtrl.text.trim(),
-                    };
-                    if (isEdit) {
-                      await ApiService.instance.put('membres/${m.id}', body);
-                    } else {
-                      await ApiService.instance.post('membres', body);
-                    }
-                    if (ctx.mounted) Navigator.pop(ctx, true);
-                  } catch (e) {
-                    if (ctx.mounted) showAppSnack(ctx, e.toString(), isError: true);
-                  }
-                },
-                child: Text(isEdit ? 'Enregistrer' : 'Ajouter le membre'),
-              ),
-              if (isEdit) ...[
-                const SizedBox(height: 8),
-                OutlinedButton(
-                  onPressed: () async {
-                    await ApiService.instance.post('membres/${m.id}/toggle-archive');
-                    if (ctx.mounted) Navigator.pop(ctx, true);
-                  },
-                  child: Text(m.statut == 'actif' ? 'Archiver ce membre' : 'Réactiver ce membre'),
-                ),
-              ],
-            ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
     if (ok == true) _load();
   }

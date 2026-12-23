@@ -47,38 +47,55 @@ class _EvenementsScreenState extends State<EvenementsScreen> {
       isScrollControlled: true,
       backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text('Nouvel événement', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 16),
-            TextField(controller: nomCtrl, decoration: const InputDecoration(labelText: 'Nom (ex: Ziar annuel)')),
-            const SizedBox(height: 12),
-            TextField(controller: dateCtrl, decoration: const InputDecoration(labelText: 'Date (AAAA-MM-JJ)')),
-            const SizedBox(height: 12),
-            TextField(controller: lieuCtrl, decoration: const InputDecoration(labelText: 'Lieu')),
-            const SizedBox(height: 18),
-            ElevatedButton(
-              onPressed: () async {
-                try {
-                  await ApiService.instance.post('evenements', {
-                    'nom': nomCtrl.text.trim(),
-                    'date_evenement': dateCtrl.text.trim(),
-                    'lieu': lieuCtrl.text.trim(),
-                  });
-                  if (ctx.mounted) Navigator.pop(ctx, true);
-                } catch (e) {
-                  if (ctx.mounted) showAppSnack(ctx, e.toString(), isError: true);
-                }
-              },
-              child: const Text('Créer l’événement'),
+      builder: (ctx) {
+        bool saving = false;
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) => Padding(
+            padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text('Nouvel événement', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 16),
+                TextField(controller: nomCtrl, decoration: const InputDecoration(labelText: 'Nom (ex: Ziar annuel)')),
+                const SizedBox(height: 12),
+                TextField(controller: dateCtrl, decoration: const InputDecoration(labelText: 'Date (AAAA-MM-JJ)')),
+                const SizedBox(height: 12),
+                TextField(controller: lieuCtrl, decoration: const InputDecoration(labelText: 'Lieu')),
+                const SizedBox(height: 18),
+                ElevatedButton(
+                  onPressed: saving
+                      ? null
+                      : () async {
+                          setSheetState(() => saving = true);
+                          try {
+                            await ApiService.instance.post('evenements', {
+                              'nom': nomCtrl.text.trim(),
+                              'date_evenement': dateCtrl.text.trim(),
+                              'lieu': lieuCtrl.text.trim(),
+                            });
+                            if (ctx.mounted) Navigator.pop(ctx, true);
+                          } catch (e) {
+                            if (ctx.mounted) {
+                              setSheetState(() => saving = false);
+                              showAppSnack(ctx, e.toString(), isError: true);
+                            }
+                          }
+                        },
+                  child: saving
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        )
+                      : const Text('Créer l’événement'),
+                ),
+              ],
             ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
     if (ok == true) _load();
   }

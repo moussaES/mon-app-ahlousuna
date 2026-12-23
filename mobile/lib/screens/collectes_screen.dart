@@ -50,49 +50,66 @@ class _CollectesScreenState extends State<CollectesScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text('Nouvelle collecte', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 16),
-            TextField(controller: nomCtrl, decoration: const InputDecoration(labelText: 'Nom de la collecte')),
-            const SizedBox(height: 12),
-            Row(
+      builder: (ctx) {
+        bool saving = false;
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) => Padding(
+            padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(child: TextField(controller: debutCtrl, decoration: const InputDecoration(labelText: 'Début (AAAA-MM-JJ)'))),
-                const SizedBox(width: 10),
-                Expanded(child: TextField(controller: finCtrl, decoration: const InputDecoration(labelText: 'Fin (AAAA-MM-JJ)'))),
+                const Text('Nouvelle collecte', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 16),
+                TextField(controller: nomCtrl, decoration: const InputDecoration(labelText: 'Nom de la collecte')),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(child: TextField(controller: debutCtrl, decoration: const InputDecoration(labelText: 'Début (AAAA-MM-JJ)'))),
+                    const SizedBox(width: 10),
+                    Expanded(child: TextField(controller: finCtrl, decoration: const InputDecoration(labelText: 'Fin (AAAA-MM-JJ)'))),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: objCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'Objectif FCFA (facultatif)'),
+                ),
+                const SizedBox(height: 18),
+                ElevatedButton(
+                  onPressed: saving
+                      ? null
+                      : () async {
+                          setSheetState(() => saving = true);
+                          try {
+                            await ApiService.instance.post('collectes', {
+                              'nom': nomCtrl.text.trim(),
+                              'date_debut': debutCtrl.text.trim(),
+                              'date_fin': finCtrl.text.trim(),
+                              'objectif_fcfa': objCtrl.text.trim(),
+                            });
+                            if (ctx.mounted) Navigator.pop(ctx, true);
+                          } catch (e) {
+                            if (ctx.mounted) {
+                              setSheetState(() => saving = false);
+                              showAppSnack(ctx, e.toString(), isError: true);
+                            }
+                          }
+                        },
+                  child: saving
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        )
+                      : const Text('Créer la collecte'),
+                ),
               ],
             ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: objCtrl,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Objectif FCFA (facultatif)'),
-            ),
-            const SizedBox(height: 18),
-            ElevatedButton(
-              onPressed: () async {
-                try {
-                  await ApiService.instance.post('collectes', {
-                    'nom': nomCtrl.text.trim(),
-                    'date_debut': debutCtrl.text.trim(),
-                    'date_fin': finCtrl.text.trim(),
-                    'objectif_fcfa': objCtrl.text.trim(),
-                  });
-                  if (ctx.mounted) Navigator.pop(ctx, true);
-                } catch (e) {
-                  if (ctx.mounted) showAppSnack(ctx, e.toString(), isError: true);
-                }
-              },
-              child: const Text('Créer la collecte'),
-            ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
     if (ok == true) _load();
   }
