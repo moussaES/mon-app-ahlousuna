@@ -26,6 +26,10 @@ class _HomeScreenState extends State<HomeScreen> {
   String _orgName = 'Ahlou Suna';
   CollecteSummary? _collecte;
   EvenementSummary? _evenement;
+  List<CollecteSummary> _collectes = [];
+  List<EvenementSummary> _evenements = [];
+  int _collecteIndex = 0;
+  int _evenementIndex = 0;
   List<Map<String, dynamic>> _derniers = [];
 
   @override
@@ -40,17 +44,36 @@ class _HomeScreenState extends State<HomeScreen> {
       _error = null;
     });
     try {
-      final res = await ApiService.instance.get('dashboard');
-      final data = res['data'] as Map<String, dynamic>;
+      final results = await Future.wait([
+        ApiService.instance.get('dashboard'),
+        ApiService.instance.get('collectes'),
+        ApiService.instance.get('evenements'),
+      ]);
+      final data = results[0]['data'] as Map<String, dynamic>;
       final settings = data['settings'] as Map<String, dynamic>?;
+      final allCols = ((results[1]['data'] as List?) ?? [])
+          .map((e) => CollecteSummary.fromJson(e as Map<String, dynamic>))
+          .where((c) => c.statut == 'ouverte')
+          .toList();
+      final allEvts = ((results[2]['data'] as List?) ?? [])
+          .map((e) => EvenementSummary.fromJson(e as Map<String, dynamic>))
+          .where((e) => e.statut == 'ouvert')
+          .toList();
+
       setState(() {
         _orgName = (settings?['association_nom'] ?? 'Ahlou Suna').toString();
-        _collecte = data['collecte_en_cours'] != null
-            ? CollecteSummary.fromJson(data['collecte_en_cours'] as Map<String, dynamic>)
-            : null;
-        _evenement = data['evenement_en_cours'] != null
-            ? EvenementSummary.fromJson(data['evenement_en_cours'] as Map<String, dynamic>)
-            : null;
+        _collectes = allCols;
+        _evenements = allEvts;
+        _collecte = allCols.isNotEmpty
+            ? allCols[_collecteIndex.clamp(0, allCols.length - 1)]
+            : (data['collecte_en_cours'] != null
+                ? CollecteSummary.fromJson(data['collecte_en_cours'] as Map<String, dynamic>)
+                : null);
+        _evenement = allEvts.isNotEmpty
+            ? allEvts[_evenementIndex.clamp(0, allEvts.length - 1)]
+            : (data['evenement_en_cours'] != null
+                ? EvenementSummary.fromJson(data['evenement_en_cours'] as Map<String, dynamic>)
+                : null);
         _derniers = ((data['derniers_versements'] as List?) ?? [])
             .map((e) => Map<String, dynamic>.from(e as Map))
             .toList();
@@ -177,12 +200,50 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 )
               else ...[
-                // Carte verte : Collecte en cours
-                _buildHeroCollecteCard(),
+                // Carte verte : Collectes en cours (basculement horizontal)
+                if (_collectes.length <= 1)
+                  _buildHeroCollecteCard(_collectes.isNotEmpty ? _collectes.first : _collecte)
+                else ...[
+                  SizedBox(
+                    height: 235,
+                    child: PageView.builder(
+                      itemCount: _collectes.length,
+                      onPageChanged: (i) => setState(() {
+                        _collecteIndex = i;
+                        _collecte = _collectes[i];
+                      }),
+                      itemBuilder: (_, i) => Padding(
+                        padding: const EdgeInsets.only(right: 4),
+                        child: _buildHeroCollecteCard(_collectes[i]),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  _buildDots(_collectes.length, _collecteIndex),
+                ],
                 const SizedBox(height: 16),
 
-                // Carte crème : Événement en cours
-                _buildEvenementCard(),
+                // Carte crème : Événements en cours (basculement horizontal)
+                if (_evenements.length <= 1)
+                  _buildEvenementCard(_evenements.isNotEmpty ? _evenements.first : _evenement)
+                else ...[
+                  SizedBox(
+                    height: 165,
+                    child: PageView.builder(
+                      itemCount: _evenements.length,
+                      onPageChanged: (i) => setState(() {
+                        _evenementIndex = i;
+                        _evenement = _evenements[i];
+                      }),
+                      itemBuilder: (_, i) => Padding(
+                        padding: const EdgeInsets.only(right: 4),
+                        child: _buildEvenementCard(_evenements[i]),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  _buildDots(_evenements.length, _evenementIndex),
+                ],
                 const SizedBox(height: 22),
 
                 // Section : Derniers versements
@@ -276,8 +337,26 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildHeroCollecteCard() {
-    final c = _collecte;
+  Widget _buildDots(int count, int activeIndex) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: List.generate(count, (i) {
+        final active = i == activeIndex;
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          margin: const EdgeInsets.symmetric(horizontal: 3),
+          width: active ? 18 : 6,
+          height: 6,
+          decoration: BoxDecoration(
+            color: active ? AppColors.primary : AppColors.border,
+            borderRadius: BorderRadius.circular(99),
+          ),
+        );
+      }),
+    );
+  }
+
+  Widget _buildHeroCollecteCard(CollecteSummary? c) {
     if (c == null) {
       return Container(
         padding: const EdgeInsets.all(22),
@@ -412,8 +491,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildEvenementCard() {
-    final e = _evenement;
+  Widget _buildEvenementCard(EvenementSummary? e) {
     if (e == null) {
       return Container(
         padding: const EdgeInsets.all(18),
