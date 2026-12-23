@@ -96,6 +96,27 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  Future<void> _loadCollecteDerniers(int collecteId) async {
+    try {
+      final res = await ApiService.instance.get('collectes/$collecteId');
+      final data = res['data'] as Map<String, dynamic>;
+      final raw = (data['cotisations'] as List?) ?? [];
+      final mapped = raw.take(6).map((e) {
+        final m = Map<String, dynamic>.from(e as Map);
+        return <String, dynamic>{
+          'nom': m['membre_nom'] ?? m['nom_complet'] ?? '',
+          'mode_label': m['mode_label'] ?? m['mode_paiement'] ?? '',
+          'heure': m['heure_versement'] ?? '',
+          'date': m['date_versement'] ?? '',
+          'montant_fcfa': m['montant_fcfa'] ?? 0,
+        };
+      }).toList();
+      if (mounted && _collecte?.id == collecteId) {
+        setState(() => _derniers = mapped);
+      }
+    } catch (_) {}
+  }
+
   Future<void> _openCotisationForm() async {
     final saved = await Navigator.push<bool>(
       context,
@@ -212,10 +233,13 @@ class _HomeScreenState extends State<HomeScreen> {
                     height: 290,
                     child: PageView.builder(
                       itemCount: _collectes.length,
-                      onPageChanged: (i) => setState(() {
-                        _collecteIndex = i;
-                        _collecte = _collectes[i];
-                      }),
+                      onPageChanged: (i) {
+                        setState(() {
+                          _collecteIndex = i;
+                          _collecte = _collectes[i];
+                        });
+                        _loadCollecteDerniers(_collectes[i].id);
+                      },
                       itemBuilder: (_, i) => Padding(
                         padding: const EdgeInsets.only(right: 4),
                         child: _buildHeroCollecteCard(_collectes[i]),
