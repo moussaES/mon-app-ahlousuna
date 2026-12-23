@@ -209,7 +209,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   _buildHeroCollecteCard(_collectes.isNotEmpty ? _collectes.first : _collecte)
                 else ...[
                   SizedBox(
-                    height: 235,
+                    height: 290,
                     child: PageView.builder(
                       itemCount: _collectes.length,
                       onPageChanged: (i) => setState(() {
@@ -232,7 +232,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   _buildEvenementCard(_evenements.isNotEmpty ? _evenements.first : _evenement)
                 else ...[
                   SizedBox(
-                    height: 165,
+                    height: 185,
                     child: PageView.builder(
                       itemCount: _evenements.length,
                       onPageChanged: (i) => setState(() {
