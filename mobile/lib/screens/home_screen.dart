@@ -51,11 +51,15 @@ class _HomeScreenState extends State<HomeScreen> {
       ]);
       final data = results[0]['data'] as Map<String, dynamic>;
       final settings = data['settings'] as Map<String, dynamic>?;
-      final allCols = ((results[1]['data'] as List?) ?? [])
+      final colData = results[1]['data'];
+      final evtData = results[2]['data'];
+      final rawCols = colData is List ? colData : ((colData is Map ? colData['collectes'] : null) as List? ?? []);
+      final rawEvts = evtData is List ? evtData : ((evtData is Map ? evtData['evenements'] : null) as List? ?? []);
+      final allCols = rawCols
           .map((e) => CollecteSummary.fromJson(e as Map<String, dynamic>))
           .where((c) => c.statut == 'ouverte')
           .toList();
-      final allEvts = ((results[2]['data'] as List?) ?? [])
+      final allEvts = rawEvts
           .map((e) => EvenementSummary.fromJson(e as Map<String, dynamic>))
           .where((e) => e.statut == 'ouvert')
           .toList();
